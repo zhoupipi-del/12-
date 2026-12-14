@@ -13,11 +13,14 @@ import json
 import re
 from datetime import date
 
+from urllib.parse import urlparse
+
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..core.errors import BizError
 from ..models import AiCallLog, Alert, KitStatus, OrderStatus, Role, SalesOrder, Setting, User, now
 from .board import get_setting, set_setting
 from .common import dumps
@@ -25,18 +28,37 @@ from .kitting import shortage_summary
 
 
 def ai_config(db: Session) -> dict:
-    """数据库配置优先于环境变量（管理员可在界面修改）。"""
-    def pick(key: str, env_val):
+    """数据库配置优先于环境变量（管理员可在界面修改）。若数据库显式清空了密钥则不回退到环境变量。"""
+    def pick(key: str, env_val, allow_empty: bool = False):
         v = db.get(Setting, key)
-        return v.value if v and v.value != "" else env_val
+        if v is not None and (allow_empty or v.value != ""):
+            return v.value
+        return env_val
     enabled = pick("ai_enabled", "1" if settings.ai_enabled else "0")
     return {"enabled": str(enabled) in ("1", "true", "True"),
             "base_url": pick("ai_base_url", settings.ai_base_url),
             "model": pick("ai_model", settings.ai_model),
-            "api_key": pick("ai_api_key", settings.ai_api_key)}
+            "api_key": pick("ai_api_key", settings.ai_api_key, allow_empty=True)}
+
+
+def _validate_base_url(url: str) -> str:
+    url = url.strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise BizError("AI 接口地址必须以 http:// 或 https:// 开头且包含有效域名")
+    return url
 
 
 def save_config(db: Session, data: dict) -> None:
+    old_url = ai_config(db)["base_url"]
+    if "ai_base_url" in data and data["ai_base_url"] is not None:
+        new_url = _validate_base_url(str(data["ai_base_url"]))
+        data = {**data, "ai_base_url": new_url}
+        if new_url.rstrip("/") != (old_url or "").rstrip("/"):
+            new_key = str(data.get("ai_api_key") or "")
+            if not new_key or new_key.startswith("****"):
+                # 切换 AI 服务商地址时清空旧密钥，防止原密钥随测试请求发往新地址导致泄露
+                set_setting(db, "ai_api_key", "")
     for k in ("ai_enabled", "ai_base_url", "ai_model", "ai_api_key"):
         if k in data and data[k] is not None:
             if k == "ai_api_key" and str(data[k]).startswith("****"):

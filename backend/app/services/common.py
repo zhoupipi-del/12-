@@ -28,12 +28,16 @@ def get_or_404(db: Session, model, obj_id: int, what: str):
 
 
 def next_no(db: Session, model, field: str, prefix: str) -> str:
-    """生成单号：前缀 + yyMMdd + 3 位流水，例如 PO251020001。"""
+    """生成单号：前缀 + yyMMdd + 3 位起流水，例如 PO251020001。忽略外部导入的非数字后缀单号。"""
     day = date.today().strftime("%y%m%d")
     head = f"{prefix}{day}"
     col = getattr(model, field)
-    last = db.scalar(select(func.max(col)).where(col.like(f"{head}%")))
-    seq = int(last[len(head):]) + 1 if last else 1
+    rows = db.scalars(select(col).where(col.like(f"{head}%"))).all()
+    seq = 1
+    for val in rows:
+        tail = str(val)[len(head):]
+        if tail.isdigit():
+            seq = max(seq, int(tail) + 1)
     return f"{head}{seq:03d}"
 
 

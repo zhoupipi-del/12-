@@ -22,14 +22,31 @@ router = APIRouter()
 
 # ---------------------------------------------------------------- auth
 _FAILS: dict[str, list[float]] = {}
-_MAX_FAILS, _WINDOW = 8, 900  # 15 分钟内同一账号连续失败 8 次 → 暂时锁定
+_MAX_FAILS, _WINDOW, _MAX_TRACKED_KEYS = 8, 900, 2000  # 15 分钟内同一账号连续失败 8 次 → 暂时锁定
+_WEAK_PASSWORDS = {"admin123", "123456", "password", "12345678", "admin", "qwerty123"}
+
+
+def _check_password_policy(pw: str) -> None:
+    if len(pw) < 6:
+        raise BizError("密码至少 6 位")
+    if pw.lower() in _WEAK_PASSWORDS:
+        raise BizError("不能使用演示默认密码或常见弱口令（如 123456、admin123）")
 
 
 def _throttled(name: str) -> bool:
     import time
     now_ = time.time()
+    if len(_FAILS) > _MAX_TRACKED_KEYS:
+        stale = [k for k, ts in _FAILS.items() if not ts or now_ - ts[-1] >= _WINDOW]
+        for k in stale:
+            _FAILS.pop(k, None)
+        if len(_FAILS) > _MAX_TRACKED_KEYS:
+            _FAILS.pop(next(iter(_FAILS)), None)
     hits = [t for t in _FAILS.get(name, []) if now_ - t < _WINDOW]
-    _FAILS[name] = hits
+    if hits:
+        _FAILS[name] = hits
+    else:
+        _FAILS.pop(name, None)
     return len(hits) >= _MAX_FAILS
 
 
@@ -55,6 +72,7 @@ def me(u: User = Depends(current_user)):
 def change_password(body: S.PasswordIn, u: User = Depends(current_user), db: Session = Depends(get_db)):
     if not verify_password(body.old_password, u.password_hash):
         raise BizError("原密码错误")
+    _check_password_policy(body.new_password)
     u.password_hash = hash_password(body.new_password)
     db.commit()
     return {"ok": True}
@@ -77,8 +95,9 @@ def users(db: Session = Depends(get_db), _: User = Depends(current_user)):
 def create_user(body: S.UserIn, db: Session = Depends(get_db), me_: User = Depends(require(Role.ADMIN))):
     if db.scalar(select(User).where(User.username == body.username)):
         raise BizError("用户名已存在")
-    if not body.password or len(body.password) < 6:
+    if not body.password:
         raise BizError("初始密码至少 6 位")
+    _check_password_policy(body.password)
     bad = [r for r in body.roles if r not in Role.ALL]
     if bad:
         raise BizError(f"无效角色：{bad}")
@@ -96,6 +115,7 @@ def update_user(uid: int, body: S.UserIn, db: Session = Depends(get_db), me_: Us
     u = get_or_404(db, User, uid, "用户")
     u.name, u.roles, u.department, u.is_active = body.name, ",".join(body.roles), body.department, body.is_active
     if body.password:
+        _check_password_policy(body.password)
         u.password_hash = hash_password(body.password)
     audit(db, me_.id, "EDIT", "User", u.id, {"roles": body.roles, "active": body.is_active})
     db.commit()

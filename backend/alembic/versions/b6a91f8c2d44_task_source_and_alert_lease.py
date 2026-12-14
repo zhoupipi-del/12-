@@ -24,6 +24,7 @@ def upgrade() -> None:
         b.add_column(sa.Column("source_mode", sa.String(length=10), nullable=False, server_default="STOCK"))
     op.execute("UPDATE mf_work_order SET source_mode='ORDER' WHERE order_id IS NOT NULL")
     op.execute("UPDATE mf_outsource SET source_mode='ORDER' WHERE order_id IS NOT NULL")
+    op.execute("DELETE FROM sys_mutex WHERE name='alert_scan'")
     op.execute("INSERT INTO sys_mutex (name, touched_at) VALUES ('alert_scan', NULL)")
 
 

@@ -74,17 +74,17 @@ def run() -> None:
 
     # ---------------------------------------------------------- 供应商
     sup = {}
-    for code, name, os_ in [("S001", "湘中电机有限公司", False), ("S002", "星沙恒力传动", False),
+    for code, name, os_ in [("S001", "湘中电机有限公司", False), ("S002", "星沙恒力液压传动", False),
                             ("S003", "株洲宏精轴承", False), ("S004", "长沙通用标准件", False),
-                            ("S005", "楚天钢材贸易", False), ("S006", "株洲恒温热处理厂", True),
-                            ("S007", "衡阳精工机加工", True), ("S008", "江南输送带厂", False)]:
+                            ("S005", "楚天特钢材料", False), ("S006", "株洲恒温热处理厂", True),
+                            ("S007", "衡阳精工机加工", True), ("S008", "湘潭高压胶管总成厂", False)]:
         s = Supplier(code=code, name=name, contact="联系人", phone="0731-88888888", is_outsourcer=os_)
         db.add(s)
         sup[code] = s
     db.flush()
     sup["S001"].portal_token = "demo-supplier-s001"
 
-    # ---------------------------------------------------------- 物料
+    # ---------------------------------------------------------- 物料（湖南一二矿山科技：天井钻机 / 切割天井钻机 / 潜孔钻机）
     def M(code, name, type_, spec="", unit="件", dwg="", common=False, spare=False, lt=7, smin=0, smax=0,
           pmin=0, pmax=0, s=None):
         m = Material(code=code, name=name, type=type_, spec=spec, unit=unit, drawing_no=dwg, is_common=common,
@@ -93,29 +93,29 @@ def run() -> None:
         db.add(m)
         return m
 
-    P1 = M("CP-PYB900", "PYB900 圆锥破碎机", "PRODUCT", "整机", "台", "YE-PYB900-000", lt=10)
-    P2 = M("CP-YK1236", "YK1236 圆振动筛", "PRODUCT", "整机", "台", "YE-YK1236-000", lt=7)
-    P3 = M("CP-DTL80", "DTL80 矿用带式输送机", "PRODUCT", "整机", "台", "YE-DTL80-000", lt=8)
-    motor = M("WG-DJ-75", "三相异步电机", "BUY", "YE3-280S-4 75kW", "台", common=True, spare=True, lt=15,
+    P1 = M("CP-PYB900", "ATM-600T 切割天井钻机", "PRODUCT", "整机（窄巷道高效成井）", "台", "YE-PYB900-000", lt=10)
+    P2 = M("CP-YK1236", "ATM-1000L 切割天井钻机", "PRODUCT", "整机（深孔大直径硬岩）", "台", "YE-YK1236-000", lt=7)
+    P3 = M("CP-DTL80", "QZJ-100B 矿用潜孔钻机", "PRODUCT", "整机（中深孔采矿钻机）", "台", "YE-DTL80-000", lt=8)
+    motor = M("WG-DJ-75", "矿用防爆主电机", "BUY", "YBK3-280S-4 75kW", "台", common=True, spare=True, lt=15,
               smin=1, smax=6, pmin=1, pmax=3, s=sup["S001"])
-    reducer = M("WG-JSJ-01", "硬齿面减速机", "BUY", "ZLY250", "台", common=True, lt=20, smin=0, s=sup["S002"])
-    bearing = M("WG-ZC-22320", "调心滚子轴承", "BUY", "22320CA/W33", "套", common=True, spare=True, lt=10,
+    reducer = M("WG-JSJ-01", "行星回转减速机", "BUY", "NGW-S92 矿用重载", "台", common=True, lt=20, smin=0, s=sup["S002"])
+    bearing = M("WG-ZC-22320", "主轴调心滚子轴承", "BUY", "22320CA/W33", "套", common=True, spare=True, lt=10,
                 smin=4, smax=40, pmin=4, pmax=20, s=sup["S003"])
     bolt = M("WG-LS-M20", "高强度螺栓", "BUY", "M20×80 10.9级", "套", common=True, lt=5, smin=200, smax=2000,
              s=sup["S004"])
-    steel = M("YC-GB-Q345-20", "钢板 Q345B", "BUY", "δ20mm", "吨", lt=7, smin=2, s=sup["S005"])
-    liner = M("WG-CB-900", "高锰钢衬板", "BUY", "ZGMn13 PYB900", "套", spare=True, lt=25, pmin=2, pmax=6,
+    steel = M("YC-GB-Q345-20", "高强合金钢板 Q345B", "BUY", "δ20mm", "吨", lt=7, smin=2, s=sup["S005"])
+    liner = M("WG-CB-900", "硬岩破岩滚刀总成", "BUY", "17寸镶齿滚刀 ATM600", "套", spare=True, lt=25, pmin=2, pmax=6,
               s=sup["S005"])
-    screen = M("WG-SW-1236", "聚氨酯筛网", "BUY", "1200×3600 孔15", "片", spare=True, lt=12, pmin=4, pmax=12,
+    screen = M("WG-SW-1236", "高强合金钻杆", "BUY", "Φ203×1500mm 42CrMo", "根", spare=True, lt=12, pmin=4, pmax=12,
                s=sup["S004"])
-    belt = M("WG-SDD-800", "钢丝绳芯输送带", "BUY", "ST1000 B800", "米", lt=18, s=sup["S008"])
-    roller = M("WG-TG-133", "托辊组", "BUY", "Φ133×465", "组", common=True, spare=True, lt=10, smin=20, s=sup["S008"])
-    frame9 = M("ZZ-JJ-900", "破碎机机架", "MAKE", "焊接件", "件", "YE-PYB900-100", lt=6)
-    frame12 = M("ZZ-JJ-1236", "振动筛筛箱", "MAKE", "焊接件", "件", "YE-YK1236-100", lt=5)
-    frame80 = M("ZZ-JJ-80", "输送机机架段", "MAKE", "焊接件", "段", "YE-DTL80-100", lt=4)
-    shaft = M("WX-ZZ-900", "破碎机主轴", "OUTSOURCE", "42CrMo 调质", "根", "YE-PYB900-201", lt=12)
-    sleeve = M("WX-PXT-900", "偏心套", "OUTSOURCE", "ZQSn10-1", "件", "YE-PYB900-202", lt=14)
-    exciter = M("WX-JZQ-1236", "激振器", "OUTSOURCE", "箱式", "台", "YE-YK1236-300", lt=12)
+    belt = M("WG-SDD-800", "矿用耐高压液压胶管总成", "BUY", "4SP-DN25 42MPa", "米", lt=18, s=sup["S008"])
+    roller = M("WG-TG-133", "推进油缸密封导向套组", "BUY", "Φ160/110 耐高压", "组", common=True, spare=True, lt=10, smin=20, s=sup["S008"])
+    frame9 = M("ZZ-JJ-900", "ATM-600T 钻架总成", "MAKE", "箱型焊接结构件", "件", "YE-PYB900-100", lt=6)
+    frame12 = M("ZZ-JJ-1236", "ATM-1000L 钻架与滑轨总成", "MAKE", "重载焊接件", "件", "YE-YK1236-100", lt=5)
+    frame80 = M("ZZ-JJ-80", "潜孔钻机推进梁段", "MAKE", "高强焊接件", "段", "YE-DTL80-100", lt=4)
+    shaft = M("WX-ZZ-900", "动力水龙头主轴", "OUTSOURCE", "42CrMo 调质深孔精加工", "根", "YE-PYB900-201", lt=12)
+    sleeve = M("WX-PXT-900", "扩孔刀盘体", "OUTSOURCE", "ZG35CrMo 镗铣外协", "件", "YE-PYB900-202", lt=14)
+    exciter = M("WX-JZQ-1236", "主轴回转齿轮箱体", "OUTSOURCE", "QT500-7 精密镗孔", "台", "YE-YK1236-300", lt=12)
     db.flush()
 
     def BOM(mat, lines, mature=True):
@@ -134,8 +134,8 @@ def run() -> None:
     db.flush()
 
     # ---------------------------------------------------------- 图纸（主轴已升版 B，A 作废）
-    for no, name, mat in [("YE-PYB900-201", "破碎机主轴", shaft), ("YE-PYB900-100", "破碎机机架", frame9),
-                          ("YE-PYB900-202", "偏心套", sleeve)]:
+    for no, name, mat in [("YE-PYB900-201", "动力水龙头主轴", shaft), ("YE-PYB900-100", "ATM-600T 钻架总成", frame9),
+                          ("YE-PYB900-202", "扩孔刀盘体", sleeve)]:
         dw = Drawing(drawing_no=no, name=name, material_id=mat.id)
         db.add(dw)
         db.flush()
@@ -143,7 +143,7 @@ def run() -> None:
             db.add(DrawingVersion(drawing_id=dw.id, version="A", status="SUPERSEDED", change_note="首版",
                                   uploaded_by=tech.id, released_by=tech.id, released_at=now() - timedelta(days=60)))
             db.add(DrawingVersion(drawing_id=dw.id, version="B", status="RELEASED",
-                                  change_note="轴颈 Φ180→Φ185，配合新偏心套", uploaded_by=tech.id,
+                                  change_note="主轴花键轴颈 Φ180→Φ185，适配新版扩孔刀盘", uploaded_by=tech.id,
                                   released_by=tech.id, released_at=now() - timedelta(days=3)))
         else:
             db.add(DrawingVersion(drawing_id=dw.id, version="A", status="RELEASED", change_note="首版",
@@ -229,22 +229,22 @@ def run() -> None:
     db.commit()
 
     # ---------------------------------------------------------- 销售订单
-    o1 = osvc.create_order(db, users["xiaoshou"], {"customer": "郴州宏达矿业", "product_id": P1.id, "qty": 1,
+    o1 = osvc.create_order(db, users["xiaoshou"], {"customer": "五矿黄沙坪矿业", "product_id": P1.id, "qty": 1,
                                                    "due_date": d(18), "planned_start": d(8), "priority": 3,
-                                                   "station": "1 号工位"})
-    o2 = osvc.create_order(db, users["xiaoshou"], {"customer": "湘南恒盛矿业", "product_id": P1.id, "qty": 1,
+                                                   "station": "1 号总装工位"})
+    o2 = osvc.create_order(db, users["xiaoshou"], {"customer": "中国黄金江西金山矿业", "product_id": P1.id, "qty": 1,
                                                    "due_date": d(12), "planned_start": d(5), "priority": 1,
-                                                   "is_nonstandard": True, "remark": "非标：加长主轴",
-                                                   "station": "2 号工位"})
-    o3 = osvc.create_order(db, users["xiaoshou"], {"customer": "湘西鑫源矿业", "product_id": P2.id, "qty": 1,
+                                                   "is_nonstandard": True, "remark": "非标定制：窄巷道加长动力主轴",
+                                                   "station": "2 号总装工位"})
+    o3 = osvc.create_order(db, users["xiaoshou"], {"customer": "内蒙古宇邦矿业", "product_id": P2.id, "qty": 1,
                                                    "due_date": d(10), "planned_start": d(4), "priority": 2,
-                                                   "station": "3 号工位"})
-    o4 = osvc.create_order(db, users["xiaoshou"], {"customer": "娄底华锑矿业", "product_id": P3.id, "qty": 1,
+                                                   "station": "3 号总装工位"})
+    o4 = osvc.create_order(db, users["xiaoshou"], {"customer": "娄底锡矿山闪星锑业", "product_id": P3.id, "qty": 1,
                                                    "due_date": d(22), "planned_start": d(12), "priority": 3})
-    o5 = osvc.create_order(db, users["xiaoshou"], {"customer": "宁乡长兴煤业", "product_id": P2.id, "qty": 1,
+    o5 = osvc.create_order(db, users["xiaoshou"], {"customer": "柿竹园有色金属矿", "product_id": P2.id, "qty": 1,
                                                    "due_date": d(3), "planned_start": d(-4), "priority": 2,
-                                                   "station": "4 号工位"})
-    osvc.create_order(db, users["xiaoshou"], {"customer": "衡阳金瑞矿业", "product_id": P3.id, "qty": 2,
+                                                   "station": "4 号总装工位"})
+    osvc.create_order(db, users["xiaoshou"], {"customer": "紫金矿业山西紫金", "product_id": P3.id, "qty": 2,
                                                    "due_date": d(40), "priority": 4})
     for o in (o1, o2, o3, o4, o5):
         osvc.release(db, users["jihua"], o.id)
@@ -285,19 +285,19 @@ def run() -> None:
 
     # ---------------------------------------------------------- 看板内容
     db.add_all([
-        AssemblyNote(content="PYB900 主轴已升版 B（Φ185），装配前务必核对图纸版本", level="IMPORTANT"),
-        AssemblyNote(content="YK1236 激振器安装后需空载试车 2 小时并记录振幅", level="INFO", order_id=o5.id),
-        AssemblyNote(content="高强螺栓按 10.9 级力矩表拧紧，力矩扳手每日校验", level="INFO"),
+        AssemblyNote(content="ATM-600T 动力水龙头主轴已升版 B（Φ185），装配前务必核对受控图纸版本", level="IMPORTANT"),
+        AssemblyNote(content="ATM-1000L 主轴回转箱总装后需空载试车 2 小时并记录温升与油压", level="INFO", order_id=o5.id),
+        AssemblyNote(content="钻架高强螺栓按 10.9 级力矩表拧紧，力矩扳手每日校验", level="INFO"),
     ])
     ws = T - timedelta(days=T.weekday())
     for dept, content, owner, due, st in [
-        ("生产部", f"{o5.order_no} 振动筛完成装配并试车", "张班长", d(2), "DOING"),
-        ("生产部", f"{o3.order_no} 振动筛备料齐套确认", "王计划", d(3), "TODO"),
-        ("采购部", "跟催恒力减速机交期（影响 DTL80）", "李采购", d(1), "TODO"),
-        ("采购部", "轴承到货 4 套待检，催剩余 6 套", "李采购", d(2), "DOING"),
-        ("仓库", "售后备件库盘点", "赵仓管", d(4), "TODO"),
-        ("质量部", "钢板锈蚀来料异常处理", "陈质检", d(1), "DOING"),
-        ("技术部", "PYB900 非标加长主轴图纸发布", "周工", d(2), "TODO"),
+        ("生产部", f"{o5.order_no} ATM-1000L 切割天井钻机完成总装并试车", "张班长", d(2), "DOING"),
+        ("生产部", f"{o3.order_no} ATM-1000L 钻机备料齐套确认", "王计划", d(3), "TODO"),
+        ("采购部", "跟催行星回转减速机交期（影响 QZJ-100B 潜孔钻机）", "李采购", d(1), "TODO"),
+        ("采购部", "主轴轴承到货 4 套待检，催剩余 6 套", "李采购", d(2), "DOING"),
+        ("仓库", "钻杆与破岩滚刀售后备件库盘点", "赵仓管", d(4), "TODO"),
+        ("质量部", "Q345B 合金钢板锈蚀来料异常处理", "陈质检", d(1), "DOING"),
+        ("技术部", "ATM-600T 非标窄巷道加长主轴图纸发布", "周工", d(2), "TODO"),
     ]:
         db.add(WeeklyPlanItem(week_start=ws, department=dept, content=content, owner=owner, due_date=due, status=st))
     set_setting(db, "board_key", "board-demo")

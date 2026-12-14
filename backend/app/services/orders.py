@@ -25,7 +25,7 @@ def active_bom(db: Session, material_id: int) -> Bom | None:
     return db.scalar(select(Bom).where(Bom.material_id == material_id, Bom.status == "ACTIVE"))
 
 
-def create_order(db: Session, user: User, data: dict) -> SalesOrder:
+def create_order(db: Session, user: User | None, data: dict) -> SalesOrder:
     p = get_or_404(db, Material, data["product_id"], "机型")
     if p.type != MaterialType.PRODUCT:
         raise BizError("请选择整机机型")
@@ -38,7 +38,7 @@ def create_order(db: Session, user: User, data: dict) -> SalesOrder:
                    station=data.get("station", ""))
     db.add(o)
     db.flush()
-    audit(db, user.id, "CREATE", "SalesOrder", o.id, data)
+    audit(db, user.id if user else None, "CREATE", "SalesOrder", o.id, data)
     return o
 
 
@@ -155,19 +155,29 @@ def unlock_reservation(db: Session, user: User, res_id: int) -> None:
 
 
 def pick_plan(db: Session, order: SalesOrder) -> list[dict]:
-    b = db.get(Bom, order.bom_id) if order.bom_id else active_bom(db, order.product_id)
-    if not b:
-        raise BizError("订单无 BOM")
     wh = default_warehouse(db)
+    items: list[tuple[int, Decimal]] = []
+    if order.bom_snapshot:
+        tree = json.loads(order.bom_snapshot)
+        top_lines = tree.get(str(order.product_id), [])
+        items = [(int(cid), D(per)) for cid, per in top_lines]
+    if not items:
+        b = db.get(Bom, order.bom_id) if order.bom_id else active_bom(db, order.product_id)
+        if not b:
+            raise BizError("订单无 BOM")
+        items = [(ln.child_id, D(ln.qty_per) * (1 + D(ln.scrap_rate))) for ln in b.lines]
     out = []
-    for ln in b.lines:
-        gross = D(ln.qty_per) * (1 + D(ln.scrap_rate)) * D(order.qty)
+    for cid, per in items:
+        child = db.get(Material, cid)
+        if not child:
+            continue
+        gross = per * D(order.qty)
         iss = db.scalar(select(OrderIssue.qty).where(OrderIssue.order_id == order.id,
-                                                     OrderIssue.material_id == ln.child_id))
+                                                     OrderIssue.material_id == cid))
         remain = max(gross - D(iss), ZERO)
-        out.append({"material_id": ln.child_id, "code": ln.child.code, "name": ln.child.name,
-                    "unit": ln.child.unit, "drawing_no": ln.child.drawing_no, "required": gross,
-                    "issued": D(iss), "plan_qty": remain, "available": available(db, ln.child_id, wh.id)})
+        out.append({"material_id": cid, "code": child.code, "name": child.name,
+                    "unit": child.unit, "drawing_no": child.drawing_no, "required": gross,
+                    "issued": D(iss), "plan_qty": remain, "available": available(db, cid, wh.id)})
     return out
 
 

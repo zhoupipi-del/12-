@@ -453,9 +453,10 @@ def open_po_lines(db: Session = Depends(get_db), _=Depends(api_key_auth("read"))
 @open_router.post("/orders")
 def open_create_order(body: S.OrderIn, db: Session = Depends(get_db), key: ApiKey = Depends(api_key_auth("write"))):
     """外部系统（如财务/CRM）推送销售订单。"""
-    sysuser = db.scalar(select(User).where(User.username == "admin"))
+    sysuser = db.scalar(select(User).where(User.username == "admin")) or db.scalar(
+        select(User).where(User.roles.like(f"%{Role.ADMIN}%"), User.is_active.is_(True)).order_by(User.id))
     o = osvc.create_order(db, sysuser, body.model_dump())
-    audit(db, None, "OPEN_API_CREATE", "SalesOrder", o.id, {"api_key": key.name})
+    audit(db, sysuser.id if sysuser else None, "OPEN_API_CREATE", "SalesOrder", o.id, {"api_key": key.name})
     commit_recalc(db)
     return serial.order(o)
 
